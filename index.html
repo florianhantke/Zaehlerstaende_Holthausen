@@ -44,8 +44,12 @@ body:not(.out) #gate{display:none}
 #gate{max-width:520px;margin:40px auto;padding:28px 24px;display:grid;gap:14px}
 #gate h2{font-size:28px}
 #gate p{margin:0;color:var(--mut)}
-#gate .row2{display:flex;gap:8px;flex-wrap:wrap}
-#gate .row2 input{flex:1 1 200px}
+#gate form,#pwbox{display:grid;gap:8px}
+#gate [hidden],#pwbox[hidden]{display:none!important}
+#gate label,#pwbox label{font-weight:600;font-size:14px}
+#gate .btn{margin-top:6px}
+.glinks{display:flex;flex-wrap:wrap;gap:4px 18px}
+#pwbox{max-width:520px;padding:20px;margin-bottom:18px}
 .role{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
 </style>
 <header><div class="wrap">
@@ -97,10 +101,26 @@ input[type=date]{width:auto}
 </style>
 <main class="wrap">
 <div class="card" id="gate"><h2 id="gt">Einen Moment …</h2><p id="gp">Die App wird geladen.</p>
- <form id="lf" class="row2" hidden><input id="lm" type="email" autocomplete="email" placeholder="deine@email.de" required aria-label="E-Mail-Adresse"><button class="btn" id="lb">Link senden</button></form>
- <form id="cf" class="row2" hidden><input id="lc" inputmode="numeric" autocomplete="one-time-code" placeholder="Code aus der Mail" aria-label="Code aus der Mail"><button class="btn">Anmelden</button></form>
+ <form id="af" hidden novalidate>
+  <label for="am">E-Mail-Adresse</label><input id="am" type="email" autocomplete="email" placeholder="deine@email.de">
+  <div id="apw"><label for="ap">Passwort</label><input id="ap" type="password" autocomplete="current-password"></div>
+  <div id="apw2" hidden><label for="ap2">Passwort wiederholen</label><input id="ap2" type="password" autocomplete="new-password"></div>
+  <button class="btn" id="ab">Anmelden</button>
+  <div class="glinks"><button type="button" class="lnk" data-m="register">Noch kein Zugang? Registrieren</button><button type="button" class="lnk" data-m="forgot">Passwort vergessen?</button><button type="button" class="lnk" data-m="login" hidden>Zurück zur Anmeldung</button></div>
+ </form>
+ <form id="rf" hidden novalidate>
+  <label for="rp">Neues Passwort</label><input id="rp" type="password" autocomplete="new-password">
+  <label for="rp2">Neues Passwort wiederholen</label><input id="rp2" type="password" autocomplete="new-password">
+  <button class="btn">Passwort speichern</button>
+ </form>
  <span id="gm" style="font-size:14px"></span>
  <button class="btn sec" id="go" type="button" hidden>Abmelden</button></div>
+<div class="card" id="pwbox" hidden><h2 style="font-size:20px">Passwort ändern</h2>
+ <form id="pf" novalidate style="display:grid;gap:10px">
+  <label for="pp">Neues Passwort</label><input id="pp" type="password" autocomplete="new-password">
+  <label for="pp2">Neues Passwort wiederholen</label><input id="pp2" type="password" autocomplete="new-password">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn">Speichern</button><button class="btn sec" type="button" id="pc">Abbrechen</button><span id="pm" style="font-size:14px;color:var(--mut)"></span></div>
+ </form></div>
 <section data-v="erfassen">
  <div class="banner" id="rem" hidden></div>
  <div class="grid">
@@ -265,7 +285,7 @@ td.w{font-size:12px;color:var(--water);font-weight:700}
   <b>So kommt jemand dazu</b>
   <ol>
    <li>Schick der Person den Link zu dieser App.</li>
-   <li>Sie meldet sich mit ihrer E-Mail-Adresse an und erscheint dann hier als <b>„wartet auf Freischaltung“</b>.</li>
+   <li>Sie klickt auf <b>Registrieren</b>, legt sich mit E-Mail-Adresse und Passwort ein Konto an und erscheint dann hier als <b>„wartet auf Freischaltung“</b>.</li>
    <li>Felder auswählen, die sie eintragen darf (oder keine = nur ansehen), und <b>Freischalten</b> drücken.</li>
   </ol>
  </div>
@@ -296,7 +316,7 @@ const nf=(v,d=0)=>ok(v)?v.toLocaleString('de-DE',{minimumFractionDigits:d,maximu
 const pn=s=>{s=String(s??'').trim().replace(/\s/g,'');if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const v=Number(s);return isFinite(v)?v:NaN};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const de=s=>{const[a,b,c]=s.split('-');return `${c}.${b}.${a}`};
-let R=[],db=null,editing=null,loaded=false;
+let R=[],db=null,editing=null,loaded=false,recovery=/type=recovery/.test(location.hash);
 let sb=null,session=null,uid=null,profile=null,admin=false,permsReady=false,users=[];
 const ALL=F.map(f=>f.k);
 const lab=k=>{const f=F.find(x=>x.k===k);return f?(f.g==='s'?'Strom ':'')+(f.k==='w_allg'?'Wasser Hauptzähler':f.n):k};
@@ -518,9 +538,10 @@ function renderMe(){
  const el=$('#me');if(!profile){el.textContent='';return}
  const mine=myFields();
  const role=admin?'Admin':mine.length?'Eintragen':'Nur ansehen';
- el.innerHTML=`<span>${esc(profile.label||profile.email||'')}</span><span class="role">${role}</span><button type="button" id="lo">Abmelden</button>`;
+ el.innerHTML=`<span>${esc(profile.label||profile.email||'')}</span><span class="role">${role}</span><button type="button" id="pw">Passwort ändern</button><button type="button" id="lo">Abmelden</button>`;
 }
-$('#me').addEventListener('click',async e=>{if(e.target.id==='lo'){await sb.auth.signOut();location.hash=''}});
+$('#me').addEventListener('click',async e=>{if(e.target.id==='lo'){await sb.auth.signOut();location.hash=''}
+ if(e.target.id==='pw'){$('#pwbox').hidden=false;$('#pm').textContent='';$('#pp').focus()}});
 
 /* ---- Erinnerung im Programm ---- */
 function target(){const t=new Date(),tm=new Date(t.getFullYear(),t.getMonth(),t.getDate()+1);
@@ -630,26 +651,80 @@ async function loadProfile(){
 }
 
 /* ---- Anmeldung ---- */
-let chan=null,started;
-function gate(t,p,{form=false,code=false,out=false}={}){
- document.body.classList.add('out');
+let chan=null,started,amode='login';
+const T_LOGIN='Melde dich mit deiner E-Mail-Adresse und deinem Passwort an.';
+function gate(t,p,{out=false}={}){
+ document.body.classList.add('out');$('#st').textContent='';
  $('#gt').textContent=t;$('#gp').textContent=p;
- $('#lf').hidden=!form;$('#cf').hidden=!code;$('#go').hidden=!out;
+ $('#af').hidden=true;$('#rf').hidden=true;$('#go').hidden=!out;
 }
-$('#lf').addEventListener('submit',async e=>{
- e.preventDefault();const em=$('#lm').value.trim();if(!em)return;
- $('#lb').disabled=true;$('#gm').textContent='Sende …';
- const{error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.href.split('#')[0]}});
- $('#lb').disabled=false;
- if(error){$('#gm').textContent='Fehler: '+error.message;return}
- $('#gm').textContent='Mail ist unterwegs. Klick auf den Link in der Mail – oder gib den Code aus der Mail hier ein.';
- $('#cf').hidden=false;$('#lc').focus();
+function authMode(m){
+ amode=m;$('#gm').textContent='';
+ const t={login:['Anmelden',T_LOGIN],register:['Registrieren','Lege dein Konto an. Danach schaltet der Admin dich frei.'],forgot:['Passwort vergessen','Gib deine E-Mail-Adresse ein. Du bekommst einen Link, mit dem du ein neues Passwort festlegst.']}[m];
+ gate(t[0],t[1]);$('#af').hidden=false;
+ $('#apw').hidden=m==='forgot';$('#apw2').hidden=m!=='register';
+ $('#ap').autocomplete=m==='register'?'new-password':'current-password';
+ $('#ab').textContent={login:'Anmelden',register:'Konto anlegen',forgot:'Link senden'}[m];
+ for(const b of document.querySelectorAll('.glinks .lnk'))b.hidden=b.dataset.m===m||(m!=='login'&&b.dataset.m!=='login');
+ ($('#am').value?(m==='forgot'?$('#ab'):$('#ap')):$('#am')).focus();
+}
+$('.glinks').addEventListener('click',e=>{const m=e.target.dataset.m;if(m)authMode(m)});
+function de_err(e){const m=String(e&&e.message||e||'');
+ if(/invalid login credentials/i.test(m))return'E-Mail oder Passwort falsch.';
+ if(/already registered|already exists/i.test(m))return'Für diese E-Mail gibt es schon ein Konto – bitte anmelden.';
+ if(/at least (\d+)/i.test(m))return'Das Passwort ist zu kurz (mindestens '+m.match(/at least (\d+)/i)[1]+' Zeichen).';
+ if(/weak|pwned|compromised/i.test(m))return'Dieses Passwort ist zu unsicher – bitte ein anderes wählen.';
+ if(/not confirmed/i.test(m))return'Die E-Mail-Adresse ist noch nicht bestätigt – bitte den Link in der Bestätigungsmail anklicken.';
+ if(/rate limit|too many|security purposes/i.test(m))return'Zu viele Versuche – bitte etwas später noch einmal.';
+ if(/same.*password|different from the old/i.test(m))return'Das neue Passwort muss sich vom alten unterscheiden.';
+ if(/valid email|invalid.*email/i.test(m))return'Bitte eine gültige E-Mail-Adresse eingeben.';
+ return'Fehler: '+m;}
+$('#af').addEventListener('submit',async e=>{
+ e.preventDefault();const email=$('#am').value.trim(),pw=$('#ap').value,gm=$('#gm');
+ if(!email){gm.textContent='Bitte E-Mail-Adresse eingeben.';return}
+ const url=location.href.split('#')[0];
+ $('#ab').disabled=true;gm.textContent='Einen Moment …';
+ try{
+  if(amode==='login'){
+   if(!pw){gm.textContent='Bitte Passwort eingeben.';return}
+   const{error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;gm.textContent='';
+  }else if(amode==='register'){
+   if(pw.length<8){gm.textContent='Bitte ein Passwort mit mindestens 8 Zeichen wählen.';return}
+   if(pw!==$('#ap2').value){gm.textContent='Die beiden Passwörter stimmen nicht überein.';return}
+   const{data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:url}});if(error)throw error;
+   if(data&&data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length){gm.textContent='Für diese E-Mail gibt es schon ein Konto – bitte anmelden.';return}
+   gm.textContent=data&&data.session?'':'Fast geschafft: Bitte den Link in der Bestätigungsmail anklicken, danach hier anmelden.';
+  }else{
+   const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:url});if(error)throw error;
+   gm.textContent='Wenn es ein Konto zu dieser Adresse gibt, ist jetzt eine Mail mit Link unterwegs.';
+  }
+ }catch(err){gm.textContent=de_err(err)}
+ finally{$('#ab').disabled=false}
 });
-$('#cf').addEventListener('submit',async e=>{
- e.preventDefault();const token=$('#lc').value.trim();if(!token)return;
- const{error}=await sb.auth.verifyOtp({email:$('#lm').value.trim(),token,type:'email'});
- if(error)$('#gm').textContent='Code ungültig oder abgelaufen.';
+function showRecovery(){
+ gate('Neues Passwort festlegen','Wähle ein neues Passwort für dein Konto.');
+ $('#rf').hidden=false;$('#gm').textContent='';$('#rp').focus();
+}
+$('#rf').addEventListener('submit',async e=>{
+ e.preventDefault();const a=$('#rp').value,b=$('#rp2').value,gm=$('#gm');
+ if(a.length<8){gm.textContent='Bitte mindestens 8 Zeichen.';return}
+ if(a!==b){gm.textContent='Die beiden Passwörter stimmen nicht überein.';return}
+ const{error}=await sb.auth.updateUser({password:a});
+ if(error){gm.textContent=de_err(error);return}
+ recovery=false;history.replaceState(null,'',location.pathname+location.search);
+ gm.textContent='';$('#rp').value=$('#rp2').value='';
+ const{data}=await sb.auth.getSession();started=undefined;start(data&&data.session);
 });
+$('#pf').addEventListener('submit',async e=>{
+ e.preventDefault();const a=$('#pp').value,b=$('#pp2').value,pm=$('#pm');
+ if(a.length<8){pm.textContent='Bitte mindestens 8 Zeichen.';return}
+ if(a!==b){pm.textContent='Die beiden Passwörter stimmen nicht überein.';return}
+ pm.textContent='Speichere …';
+ const{error}=await sb.auth.updateUser({password:a});
+ if(error){pm.textContent=de_err(error);return}
+ $('#pp').value=$('#pp2').value='';pm.textContent='Passwort geändert.';setTimeout(()=>{$('#pwbox').hidden=true},1500);
+});
+$('#pc').addEventListener('click',()=>{$('#pwbox').hidden=true;$('#pp').value=$('#pp2').value=''});
 $('#go').addEventListener('click',()=>sb.auth.signOut());
 
 async function start(s){
@@ -657,7 +732,9 @@ async function start(s){
  if(id===started)return;started=id;
  session=s;uid=id;profile=null;permsReady=false;loaded=false;R=[];users=[];
  if(chan){sb.removeChannel(chan);chan=null}
- if(!uid){gate('Anmelden','Melde dich mit deiner E-Mail-Adresse an. Du bekommst einen Anmelde-Link per Mail – ein Passwort brauchst du nicht.',{form:true});return}
+ $('#pwbox').hidden=true;
+ if(!uid){authMode('login');return}
+ if(recovery){showRecovery();return}
  gate('Einen Moment …','Anmeldung wird geprüft.');
  await loadProfile();
  if(!profile){gate('Kein Zugang','Für dieses Konto gibt es kein Profil. Bitte den Admin fragen.',{out:true});return}
@@ -690,7 +767,7 @@ if(!window.supabase||SUPABASE_URL.includes('DEIN-PROJEKT')){
 }else{
  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);db=sb;
  applyPerms();
- sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>start(s),0)});
+ sb.auth.onAuthStateChange((ev,s)=>{if(ev==='PASSWORD_RECOVERY'){recovery=true;setTimeout(showRecovery,0);return}setTimeout(()=>start(s),0)});
 }
 }
 </script>
