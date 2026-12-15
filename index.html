@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zählerstände Holthausen</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Web-App zum Erfassen der monatlichen Strom- und Wasserzählerstände eines Zweifamilienhauses. Man trägt Stände für Allgemein, EG und OG ein; die App berechnet den Verbrauch je Wohnung, zeigt Verlauf, Monats- und Jahresübersichten als Balken. Ähnlich einem Haushaltsbuch oder Zählerstand-Tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f5,#0e1418);--card:light-dark(#fff,#162027);--ink:light-dark(#13212b,#e7eef1);--mut:light-dark(#5a6a74,#94a5ae);--line:light-dark(#dde4e7,#2a373e);--volt:#ffcc33;--voltink:#3a2c00;--water:light-dark(#1f6fd1,#2f7de1);--eg:light-dark(#0b8574,#3cc2ae);--og:light-dark(#d9502f,#ff8a6b);--al:light-dark(#8796a0,#7d8e98);--bad:light-dark(#c62828,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body class="out">
+
+<style>
+header{background:var(--card);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;padding-top:22px}
+header h1{font-size:clamp(28px,5vw,44px);font-weight:800}
+#st{font-size:14px;color:var(--mut);margin:4px 0 0}
+nav{display:flex;gap:4px}
+nav a{padding:12px 16px;min-height:44px;text-decoration:none;color:var(--mut);font-weight:600;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--ink)}
+nav{overflow-x:auto}
+#me{font-size:14px;margin:2px 0 0;display:flex;align-items:center;gap:8px}
+#me img{width:22px;height:22px;border-radius:50%}
+#me button{border:1px solid var(--line);background:transparent;border-radius:8px;padding:4px 10px;font-size:13px;min-height:32px}
+body.out #nav,body.out main>section[data-v]{display:none!important}
+body:not(.out) #gate{display:none}
+#gate{max-width:520px;margin:40px auto;padding:28px 24px;display:grid;gap:14px}
+#gate h2{font-size:28px}
+#gate p{margin:0;color:var(--mut)}
+#gate .row2{display:flex;gap:8px;flex-wrap:wrap}
+#gate .row2 input{flex:1 1 200px}
+.role{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+</style>
+<header><div class="wrap">
+  <div><h1>Zählerstände Holthausen</h1><p id="st">Verbinde mit der Datenbank …</p><p id="me"></p></div>
+  <nav id="nav"><a href="#erfassen">Erfassen</a><a href="#verlauf">Verlauf</a><a href="#jahre">Jahre</a><a href="#benutzer" id="nusr" hidden>Benutzer</a></nav>
+</div></header>
+
+<style>
+main{padding:24px 0 48px}
+section[data-v]{display:none}
+section[data-v].on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:18px 20px}
+.top label{font-weight:600;font-size:14px;display:block}
+input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:17px;min-height:44px;width:100%}
+input[type=date]{width:auto}
+.band{display:flex;align-items:center;gap:10px;padding:12px 20px;font-weight:800;font-size:20px}
+.band svg{width:22px;height:22px;flex:none}
+.b-s{background:var(--volt);color:var(--voltink)}
+.b-w{background:var(--water);color:#fff}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;padding:18px 20px 22px}
+.f label{font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.f label span{font-weight:400;color:var(--mut);font-size:13px}
+.f small{display:block;color:var(--mut);font-size:13px;margin-top:4px;min-height:20px}
+.f small b{color:var(--ink)}
+.f small.warn{color:var(--bad)}
+.f small.warn b{color:var(--bad)}
+.lnk{background:none;border:0;padding:4px 0;color:var(--water);font-size:13px;font-weight:600;text-decoration:underline;min-height:32px}
+.wx{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;padding:10px;border:1px dashed var(--line);border-radius:8px}
+.wx.on{display:grid}
+.wx label{font-size:12px;font-weight:600}
+.wx input{font-size:16px;padding:8px}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px 20px;border-top:1px solid var(--line)}
+.btn{border:0;border-radius:10px;padding:12px 22px;min-height:46px;font-weight:800;background:var(--ink);color:var(--card)}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.del{background:transparent;color:var(--bad);border:1px solid currentColor}
+.btn:disabled{opacity:.45;cursor:default}
+#msg{font-size:14px;color:var(--mut)}
+#note{flex:1 1 220px}
+.banner[hidden]{display:none}
+.banner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--volt);color:var(--voltink);border-radius:14px;padding:14px 20px;margin-bottom:18px;font-weight:600}
+.banner b{font-weight:800}
+.perm{margin:0;padding:12px 20px;background:color-mix(in srgb,var(--water) 10%,transparent);font-size:15px}
+.f.lock input{opacity:.55}
+.f.lock .lnk{display:none}
+.lk{font-size:12px;color:var(--mut)}
+</style>
+<main class="wrap">
+<div class="card" id="gate"><h2 id="gt">Einen Moment …</h2><p id="gp">Die App wird geladen.</p>
+ <form id="lf" class="row2" hidden><input id="lm" type="email" autocomplete="email" placeholder="deine@email.de" required aria-label="E-Mail-Adresse"><button class="btn" id="lb">Link senden</button></form>
+ <form id="cf" class="row2" hidden><input id="lc" inputmode="numeric" autocomplete="one-time-code" placeholder="Code aus der Mail" aria-label="Code aus der Mail"><button class="btn">Anmelden</button></form>
+ <span id="gm" style="font-size:14px"></span>
+ <button class="btn sec" id="go" type="button" hidden>Abmelden</button></div>
+<section data-v="erfassen">
+ <div class="banner" id="rem" hidden></div>
+ <div class="grid">
+  <form class="card" id="frm" autocomplete="off">
+   <p class="perm" id="perm" hidden></p>
+   <div class="top">
+    <div><label for="dt">Ablesedatum</label><input type="date" id="dt" required></div>
+    <div id="note"><label for="nt">Notiz (optional)</label><input id="nt" placeholder="z. B. Zähler getauscht"></div>
+   </div>
+   <div class="band b-s"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>Strom <span style="font-weight:400;font-size:15px">kWh</span></div>
+   <div class="fields" id="fs"></div>
+   <div class="band b-w"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c4 5 7 9 7 13a7 7 0 0 1-14 0c0-4 3-8 7-13z"/></svg>Wasser <span style="font-weight:400;font-size:15px">m³</span></div>
+   <div class="fields" id="fw"></div>
+   <div class="act">
+    <button class="btn" id="sv" type="submit">Speichern</button>
+    <button class="btn sec" id="cl" type="button">Neu</button>
+    <button class="btn del" id="dl" type="button" hidden>Löschen</button>
+    <span id="msg"></span>
+   </div>
+  </form>
+
+<style>
+.res h2{font-size:20px;padding:18px 20px 4px}
+.res p.sub{margin:0;padding:0 20px 10px;color:var(--mut);font-size:14px}
+.party{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.party>div{padding:14px 20px}
+.party>div+div{border-left:1px solid var(--line)}
+.party h3{font-size:15px;display:flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.big{font-size:30px;font-weight:800;line-height:1.1;margin-top:6px}
+.big small{font-size:14px;font-weight:600;color:var(--mut)}
+.kv{font-size:15px;margin-top:4px;color:var(--mut)}
+.kv b{color:var(--ink)}
+.allg{padding:12px 20px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.allg b{color:var(--ink)}
+</style>
+  <div style="display:grid;gap:20px">
+  <aside class="card res">
+   <h2>Verbrauch dieser Ablesung</h2>
+   <p class="sub" id="rsub">seit der letzten Ablesung</p>
+   <div class="party">
+    <div><h3><span class="dot" style="background:var(--eg)"></span>EG</h3>
+     <div class="big num" id="pegs">–</div><div class="kv num" id="pegw">–</div></div>
+    <div><h3><span class="dot" style="background:var(--og)"></span>OG</h3>
+     <div class="big num" id="pogs">–</div><div class="kv num" id="pogw">–</div></div>
+   </div>
+   <div class="allg num" id="pal">–</div>
+   <div class="allg" id="pinfo" style="font-size:13px">Wasser OG = Kaltwasser + Warmwasser + Waschmaschine. Wasser EG = Hauptzähler − OG.</div>
+  </aside>
+  <div class="card res" id="remc">
+   <h2>Monatliche Erinnerung</h2>
+   <div style="padding:4px 20px 18px;display:grid;gap:10px">
+    <label class="tog" style="margin:0"><input type="checkbox" id="rmail"> E-Mail am letzten Tag des Monats um 20 Uhr</label>
+    <span id="rmm" style="font-size:13px;color:var(--mut)"></span>
+    <p style="margin:6px 0 0;font-size:14px;color:var(--mut)">Oder als wiederkehrenden Termin in deinen Kalender (Handy oder PC):</p>
+    <label for="rwhen" style="font-weight:600;font-size:14px">Wann erinnern?</label>
+    <select id="rwhen" style="min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font-size:16px">
+     <option value="last">Am letzten Tag des Monats, 20:00 Uhr</option>
+     <option value="first">Am 1. des Monats, 9:00 Uhr</option>
+    </select>
+    <button class="btn" type="button" id="ics">Erinnerung in Kalender übernehmen</button>
+    <span id="icsm" style="font-size:13px;color:var(--mut)"></span>
+   </div>
+  </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.bar2 h2{font-size:28px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:10px 16px;min-height:44px;font-weight:600;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:13px;color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--card)}
+thead tr.grp th{color:var(--ink);font-weight:800;font-size:14px}
+tbody tr:hover{background:color-mix(in srgb,var(--water) 7%,transparent)}
+td .neg{color:var(--bad);font-weight:700}
+td.w{font-size:12px;color:var(--water);font-weight:700}
+.ed{border:0;background:none;color:var(--water);font-weight:700;padding:6px 8px;min-height:36px}
+.tw{max-height:70vh;overflow:auto}
+.hint{color:var(--mut);font-size:14px;margin:10px 0 0}
+</style>
+<section data-v="verlauf">
+ <div class="bar2"><h2>Verlauf</h2>
+  <div class="seg" id="tmode"><button type="button" data-m="v" aria-pressed="true">Verbrauch je Monat</button><button type="button" data-m="s" aria-pressed="false">Zählerstände</button></div>
+ </div>
+ <div class="card"><div class="tw scroll" id="tbl"></div></div>
+ <p class="hint">Monat = Zeitraum ab der Ablesung bis zur nächsten. Rot markierte Werte sind negativ und deuten auf einen Tippfehler oder einen nicht eingetragenen Zählerwechsel hin. „⇄“ = Zählerwechsel bei dieser Ablesung.</p>
+</section>
+
+<style>
+.years{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.years button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;min-height:44px;font-weight:600}
+.years button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:18px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:6px solid var(--c)}
+.kpi h3{font-size:14px;color:var(--mut);font-weight:600}
+.kpi .big{font-size:32px}
+.kpi .kv{font-size:14px}
+.up{color:var(--bad)}.dn{color:var(--eg)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.ch{padding:16px 18px}
+.ch h3{font-size:18px;margin-bottom:4px}
+.lg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-bottom:10px}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.cols{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:180px;align-items:end;border-bottom:1px solid var(--line)}
+.col{display:flex;gap:1px;align-items:end;height:100%}
+.col i{flex:1;background:var(--c);border-radius:3px 3px 0 0;min-height:1px}
+.mx{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;font-size:11px;color:var(--mut);text-align:center;margin-top:4px}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
+.row .bb{display:grid;gap:2px}
+.row .bb div{height:12px;background:var(--c);border-radius:0 3px 3px 0;position:relative}
+.row .bb em{position:absolute;left:calc(100% + 6px);top:-3px;font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap}
+.tog{display:flex;align-items:center;gap:8px;font-size:15px;margin-top:14px}
+.tog input{width:22px;height:22px;min-height:0}
+</style>
+<section data-v="jahre">
+ <div class="bar2"><h2 id="yt">Jahresübersicht</h2></div>
+ <div class="years" id="ys"></div>
+ <label class="tog"><input type="checkbox" id="half"> Allgemeinstrom je zur Hälfte auf EG und OG aufteilen</label>
+ <div class="kpis" id="kp"></div>
+ <div class="charts">
+  <div class="card ch"><h3>Strom je Monat</h3><div class="lg" id="lgs"></div><div class="cols" id="cs"></div><div class="mx" id="mxs"></div></div>
+  <div class="card ch"><h3>Wasser je Monat</h3><div class="lg" id="lgw"></div><div class="cols" id="cw"></div><div class="mx" id="mxw"></div></div>
+  <div class="card ch"><h3>Strom je Jahr</h3><div class="lg" id="lgs2"></div><div class="rows" id="rs"></div></div>
+  <div class="card ch"><h3>Wasser je Jahr</h3><div class="lg" id="lgw2"></div><div class="rows" id="rw"></div></div>
+ </div>
+ <p class="hint" id="yh"></p>
+</section>
+
+<style>
+.ul{display:grid;gap:14px}
+.u{padding:16px 20px;display:grid;gap:12px}
+.uh{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.uh img{width:36px;height:36px;border-radius:50%}
+.uh b{font-size:18px}
+.uh .mut{font-size:13px;color:var(--mut)}
+.uh input{max-width:260px;font-size:16px}
+.fl{display:flex;flex-wrap:wrap;gap:8px}
+.fl label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;min-height:40px;cursor:pointer}
+.fl label:has(input:checked){background:var(--ink);color:var(--card);border-color:var(--ink)}
+.fl input{width:16px;height:16px;min-height:0}
+.fl label.s{border-left:5px solid var(--volt)}.fl label.w{border-left:5px solid var(--water)}
+.pre{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--mut);align-items:center}
+.pre button{border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px 10px;min-height:36px;font-size:13px}
+.um{font-size:13px;color:var(--mut)}
+.add{position:relative;padding:16px 20px;display:grid;gap:8px}
+#sr{display:grid;gap:4px}
+#sr button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;min-height:44px}
+#sr img{width:24px;height:24px;border-radius:50%}
+.info{padding:16px 20px;font-size:15px;line-height:1.6}
+.info ol{margin:6px 0 0;padding-left:20px}
+</style>
+<section data-v="benutzer">
+ <div class="bar2"><h2>Benutzer &amp; Rechte</h2></div>
+ <div class="card info">
+  <b>So kommt jemand dazu</b>
+  <ol>
+   <li>Schick der Person den Link zu dieser App.</li>
+   <li>Sie meldet sich mit ihrer E-Mail-Adresse an und erscheint dann hier als <b>„wartet auf Freischaltung“</b>.</li>
+   <li>Felder auswählen, die sie eintragen darf (oder keine = nur ansehen), und <b>Freischalten</b> drücken.</li>
+  </ol>
+ </div>
+ <div class="ul" id="ul" style="margin-top:14px"></div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+/* ======== EINSTELLUNGEN: hier die Daten aus Supabase eintragen ======== */
+const SUPABASE_URL = 'https://zpfjbdouizmnxzneqsus.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_d9ejtyqduBxiCJbxeyUqRQ_kr--S6Pi';
+/* ===================================================================== */
+{
+const F=[
+ {k:'s_allg',n:'Allgemein',g:'s',d:1},
+ {k:'s_eg',n:'EG',g:'s',d:1},
+ {k:'s_og',n:'OG',g:'s',d:1},
+ {k:'w_allg',n:'Hauptzähler',x:'Allgemein',g:'w',d:4},
+ {k:'w_kalt',n:'Kaltwasser OG',g:'w',d:3},
+ {k:'w_warm',n:'Warmwasser OG',g:'w',d:3},
+ {k:'w_wm',n:'Waschmaschine OG',g:'w',d:3}];
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ok=v=>typeof v==='number'&&isFinite(v);
+const nf=(v,d=0)=>ok(v)?v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const pn=s=>{s=String(s??'').trim().replace(/\s/g,'');if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const v=Number(s);return isFinite(v)?v:NaN};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const de=s=>{const[a,b,c]=s.split('-');return `${c}.${b}.${a}`};
+let R=[],db=null,editing=null,loaded=false;
+let sb=null,session=null,uid=null,profile=null,admin=false,permsReady=false,users=[];
+const ALL=F.map(f=>f.k);
+const lab=k=>{const f=F.find(x=>x.k===k);return f?(f.g==='s'?'Strom ':'')+(f.k==='w_allg'?'Wasser Hauptzähler':f.n):k};
+function myFields(){if(!profile||!profile.approved)return[];if(profile.is_admin)return ALL;return Array.isArray(profile.fields)?profile.fields.filter(k=>ALL.includes(k)):[]}
+
+/* ---- Berechnung ---- */
+function periods(rs){
+ const last={},P=[];
+ rs.forEach((r,i)=>{
+  const p={start:i?rs[i-1].date:null,end:r.date,wx:!!r.wechsel};
+  for(const f of F){
+   const v=r[f.k];if(!ok(v))continue;
+   const L=last[f.k];
+   if(L!=null){const w=r.wechsel&&r.wechsel[f.k];p[f.k]=w?(w.alt-L)+(v-(w.neu||0)):v-L}
+   last[f.k]=v;
+  }
+  if(ok(p.w_kalt)&&ok(p.w_warm)&&ok(p.w_wm))p.w_og=p.w_kalt+p.w_warm+p.w_wm;
+  if(ok(p.w_allg)&&ok(p.w_og))p.w_eg=p.w_allg-p.w_og;
+  if(i)P.push(p);
+ });
+ return P;
+}
+const K=['s_allg','s_eg','s_og','w_allg','w_og','w_eg'];
+function byYear(P){
+ const Y={};
+ for(const p of P){const y=+p.start.slice(0,4),m=+p.start.slice(5,7)-1;
+  const o=Y[y]||(Y[y]={n:0,m:Array.from({length:12},()=>({}))});o.n++;
+  for(const k of K)if(ok(p[k])){o[k]=(o[k]||0)+p[k];o.m[m][k]=(o.m[m][k]||0)+p[k]}}
+ return Y;
+}
+
+/* ---- Formular ---- */
+const fld=f=>`<div class="f"><label for="i_${f.k}">${f.n}<span id="l_${f.k}"></span></label>
+ <input id="i_${f.k}" inputmode="decimal" class="num">
+ <small id="h_${f.k}"></small>
+ <button type="button" class="lnk" data-wx="${f.k}">Zählerwechsel eintragen</button>
+ <div class="wx" id="x_${f.k}"><div><label for="xa_${f.k}">Endstand alter Zähler</label><input id="xa_${f.k}" inputmode="decimal"></div><div><label for="xn_${f.k}">Start neuer Zähler</label><input id="xn_${f.k}" inputmode="decimal" placeholder="0"></div></div></div>`;
+$('#fs').innerHTML=F.filter(f=>f.g==='s').map(fld).join('');
+$('#fw').innerHTML=F.filter(f=>f.g==='w').map(fld).join('');
+
+function defDate(){const t=new Date(),a=iso(new Date(t.getFullYear(),t.getMonth(),1));
+ return R.some(r=>r.date===a)?iso(new Date(t.getFullYear(),t.getMonth()+1,1)):a}
+function prevOf(date){const o={};for(const r of R){if(r.date>=date||r.date===editing)continue;for(const f of F)if(ok(r[f.k]))o[f.k]={v:r[f.k],d:r.date}}return o}
+function formReading(){
+ const r={date:$('#dt').value},bad=[];
+ const n=$('#nt').value.trim();if(n)r.note=n;
+ for(const f of F){const v=pn($('#i_'+f.k).value);if(Number.isNaN(v))bad.push(f.n);else if(v!=null)r[f.k]=v;
+  if($('#x_'+f.k).classList.contains('on')){const a=pn($('#xa_'+f.k).value),b=pn($('#xn_'+f.k).value);
+   if(ok(a)){(r.wechsel||(r.wechsel={}))[f.k]={alt:a,neu:ok(b)?b:0}}else if(Number.isNaN(a)||Number.isNaN(b))bad.push(f.n+' (Wechsel)')}}
+ return{r,bad};
+}
+function preview(){
+ const{r}=formReading();if(!r.date)return;
+ const pv=prevOf(r.date);let pd=null;
+ const mine=myFields();
+ for(const f of F){const p=pv[f.k],h=$('#h_'+f.k);$('#l_'+f.k).textContent=p?'zuletzt '+nf(p.v,f.d):'';
+  if(p&&(!pd||p.d>pd))pd=p.d;
+  const v=r[f.k];h.className='';
+  if(permsReady&&!mine.includes(f.k)){h.textContent='Kein Eintragsrecht';continue}
+  if(!ok(v)||!p){h.textContent='';continue}
+  const w=r.wechsel&&r.wechsel[f.k];const d=w?(w.alt-p.v)+(v-w.neu):v-p.v;
+  if(d<0){h.className='warn';h.innerHTML=`<b>${esc(nf(d,f.d))}</b> – kleiner als zuletzt. Zählerwechsel?`}
+  else h.innerHTML=`Verbrauch <b>${esc(nf(d,f.d))}</b>${w?' (inkl. Wechsel)':''}`;
+ }
+ const base=Object.fromEntries(Object.entries(pv).map(([k,o])=>[k,o.v]));
+ const p=periods([{date:'0',...base},r])[0]||{};
+ $('#rsub').textContent=pd?`${de(pd)} bis ${de(r.date)}`:'Noch keine frühere Ablesung';
+ $('#pegs').innerHTML=`${esc(nf(p.s_eg))} <small>kWh</small>`;
+ $('#pogs').innerHTML=`${esc(nf(p.s_og))} <small>kWh</small>`;
+ $('#pegw').innerHTML=`Wasser <b>${esc(nf(p.w_eg,2))}</b> m³`;
+ $('#pogw').innerHTML=`Wasser <b>${esc(nf(p.w_og,2))}</b> m³`;
+ $('#pal').innerHTML=`Allgemein: Strom <b>${esc(nf(p.s_allg))}</b> kWh · Wasser gesamt <b>${esc(nf(p.w_allg,2))}</b> m³`;
+ const ex=!editing&&R.some(x=>x.date===r.date);
+ $('#msg').textContent=ex?'Für dieses Datum gibt es schon Werte – Speichern überschreibt sie.':'';
+}
+function fill(r){
+ editing=r?r.date:null;
+ $('#dt').value=r?r.date:defDate();$('#nt').value=r&&r.note||'';
+ for(const f of F){$('#i_'+f.k).value=r&&ok(r[f.k])?String(r[f.k]).replace('.',','):'';
+  const w=r&&r.wechsel&&r.wechsel[f.k];$('#x_'+f.k).classList.toggle('on',!!w);
+  $('#xa_'+f.k).value=w?String(w.alt).replace('.',','):'';$('#xn_'+f.k).value=w&&w.neu?String(w.neu).replace('.',','):''}
+ $('#dl').hidden=!r||!admin;$('#sv').textContent=r?'Änderungen speichern':'Speichern';
+ delConfirm=false;$('#dl').textContent='Löschen';
+ preview();
+}
+$('#frm').addEventListener('input',preview);
+$('#frm').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.wx;if(!k)return;
+ const x=$('#x_'+k);x.classList.toggle('on');if(x.classList.contains('on'))$('#xa_'+k).focus();preview()});
+$('#cl').addEventListener('click',()=>{fill(null);$('#msg').textContent=''});
+let delConfirm=false;
+$('#dl').addEventListener('click',async()=>{
+ if(!editing||!db)return;
+ if(!delConfirm){delConfirm=true;$('#dl').textContent='Wirklich löschen?';return}
+ try{const{error}=await sb.from('readings').delete().eq('date',editing);if(error)throw error;$('#msg').textContent='Ablesung vom '+de(editing)+' gelöscht.';fill(null);await loadReadings()}
+ catch(e){$('#msg').textContent='Löschen fehlgeschlagen.'}
+});
+$('#frm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const{r,bad}=formReading();
+ if(bad.length){$('#msg').textContent='Bitte Zahl prüfen: '+bad.join(', ');return}
+ if(!r.date){$('#msg').textContent='Bitte ein Datum wählen.';return}
+ const mine=myFields();
+ if(!mine.length){$('#msg').textContent='Du hast keine Eintragsrechte.';return}
+ if(!editing&&!mine.some(k=>ok(r[k]))){$('#msg').textContent='Bitte mindestens einen Zählerstand eintragen.';return}
+ if(editing&&editing!==r.date&&!admin){$('#msg').textContent='Das Datum einer Ablesung kann nur der Admin ändern.';return}
+ if(!db){$('#msg').textContent='Keine Verbindung zur Datenbank – Speichern nicht möglich.';return}
+ $('#sv').disabled=true;$('#msg').textContent='Speichere …';
+ try{
+  const{data:ex,error:e1}=await sb.from('readings').select('*').eq('date',r.date).maybeSingle();if(e1)throw e1;
+  const cur=ex?{...ex}:{};
+  const patch={date:r.date};
+  const wx={...(cur.wechsel||{})};
+  for(const k of mine){
+   if(ok(r[k]))patch[k]=r[k];else if(editing)patch[k]=null;
+   if(r.wechsel&&r.wechsel[k])wx[k]=r.wechsel[k];else if(editing)delete wx[k];
+  }
+  patch.wechsel=Object.keys(wx).length?wx:null;
+  if(r.note)patch.note=r.note;else if(editing)patch.note=null;
+  const{error:e2}=await sb.from('readings').upsert(patch,{onConflict:'date'});if(e2)throw e2;
+  if(editing&&editing!==r.date){const{error:e3}=await sb.from('readings').delete().eq('date',editing);if(e3)throw e3}
+  const out={...cur,...patch};const s={exists:!!ex};
+  await loadReadings();
+  const m=(s.exists&&!editing?'Ergänzt':'Gespeichert')+': Ablesung vom '+de(r.date)+'.';
+  fill(out);$('#msg').textContent=m;
+  renderBanner();
+ }catch(err){$('#msg').textContent='Speichern fehlgeschlagen: '+(err&&err.message||'bitte erneut versuchen.')}
+ $('#sv').disabled=false;
+});
+
+/* ---- Verlauf ---- */
+let tmode='v';
+$('#tmode').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;tmode=m;
+ for(const b of $('#tmode').children)b.setAttribute('aria-pressed',b.dataset.m===m);renderTable()});
+const cell=(v,d)=>`<td class="num">${ok(v)&&v<0?`<span class="neg">${esc(nf(v,d))}</span>`:esc(nf(v,d))}</td>`;
+function renderTable(){
+ if(!R.length){$('#tbl').innerHTML='<p style="padding:20px">Noch keine Ablesungen gespeichert.</p>';return}
+ if(tmode==='s'){
+  $('#tbl').innerHTML=`<table><thead><tr class="grp"><th></th><th colspan="3">Strom kWh</th><th colspan="4">Wasser m³</th><th></th></tr>
+  <tr><th>Datum</th><th>Allgemein</th><th>EG</th><th>OG</th><th>Haupt</th><th>Kalt OG</th><th>Warm OG</th><th>WaMa OG</th><th></th></tr></thead><tbody>${
+  [...R].reverse().map(r=>`<tr><td>${esc(de(r.date))}${r.wechsel?' <span title="Zählerwechsel" style="color:var(--water)">⇄</span>':''}${r.note?`<br><span style="font-size:12px;color:var(--mut)">${esc(r.note)}</span>`:''}</td>${F.map(f=>cell(r[f.k],f.d)).join('')}<td><button class="ed" data-e="${esc(r.date)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table>`;
+ }else{
+  const P=periods(R).reverse();
+  $('#tbl').innerHTML=`<table><thead><tr class="grp"><th></th><th colspan="3">Strom kWh</th><th colspan="3">Wasser m³</th></tr>
+  <tr><th>Monat</th><th>Allgemein</th><th>EG</th><th>OG</th><th>Gesamt</th><th>EG</th><th>OG</th></tr></thead><tbody>${
+  P.map(p=>{const y=p.start.slice(0,4),m=+p.start.slice(5,7)-1;const odd=p.start.slice(8)!=='01'||p.end.slice(8)!=='01';
+   return `<tr><td>${MON[m]} ${y}${p.wx?' <span title="Zählerwechsel" style="color:var(--water)">⇄</span>':''}${odd?`<br><span style="font-size:12px;color:var(--mut)">${esc(de(p.start))}–${esc(de(p.end))}</span>`:''}</td>${cell(p.s_allg)}${cell(p.s_eg)}${cell(p.s_og)}${cell(p.w_allg,2)}${cell(p.w_eg,2)}${cell(p.w_og,2)}</tr>`}).join('')}</tbody></table>`;
+ }
+}
+$('#tbl').addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.e;if(!d)return;
+ const r=R.find(x=>x.date===d);if(r){fill(r);location.hash='erfassen';window.scrollTo(0,0)}});
+
+/* ---- Jahre ---- */
+let selY=null,half=false;
+try{half=localStorage.getItem('zs_half')==='1'}catch(e){}
+$('#half').checked=half;
+$('#half').addEventListener('change',e=>{half=e.target.checked;try{localStorage.setItem('zs_half',half?'1':'0')}catch(x){}renderYears()});
+$('#ys').addEventListener('click',e=>{const y=e.target.dataset.y;if(!y)return;selY=+y;renderYears()});
+const S_SER=()=>half?[['s_eg','EG + ½ Allg.','--eg'],['s_og','OG + ½ Allg.','--og']]:[['s_eg','EG','--eg'],['s_og','OG','--og'],['s_allg','Allgemein','--al']];
+const W_SER=[['w_eg','EG','--eg'],['w_og','OG','--og']];
+const val=(o,k)=>{if(!o)return null;if(half&&(k==='s_eg'||k==='s_og')){const a=o[k],b=o.s_allg;return ok(a)?a+(ok(b)?b/2:0):null}return ok(o[k])?o[k]:null};
+const lg=s=>s.map(([,n,c])=>`<span><i class="dot" style="background:var(${c})"></i>${n}</span>`).join('');
+function cols(Y,y,ser,el,mx,d){
+ const ms=Y[y].m;let max=0;for(const m of ms)for(const[k]of ser){const v=val(m,k);if(ok(v)&&v>max)max=v}
+ $(el).innerHTML=ms.map((m,i)=>`<div class="col" title="${MON[i]}: ${ser.map(([k,n])=>n+' '+nf(val(m,k),d)).join(', ')}">${ser.map(([k,,c])=>{const v=val(m,k);return `<i style="--c:var(${c});height:${ok(v)&&max?Math.max(0,v/max*100):0}%"></i>`}).join('')}</div>`).join('');
+ $(mx).innerHTML=MON.map(m=>`<span>${m}</span>`).join('');
+}
+function rows(Y,ser,el,d){
+ const ys=Object.keys(Y).sort();let max=0;for(const y of ys)for(const[k]of ser){const v=val(Y[y],k);if(ok(v)&&v>max)max=v}
+ $(el).innerHTML=ys.map(y=>`<div class="row"><b>${y}</b><div class="bb">${ser.map(([k,,c])=>{const v=val(Y[y],k);return `<div style="--c:var(${c});width:${ok(v)&&max?Math.max(0,v/max*78):0}%"><em>${esc(nf(v,d))}</em></div>`}).join('')}</div></div>`).join('');
+}
+function renderYears(){
+ const Y=byYear(periods(R)),ys=Object.keys(Y).map(Number).sort((a,b)=>a-b);
+ if(!ys.length){$('#kp').innerHTML='';$('#yh').textContent='Noch keine Daten.';return}
+ if(!selY||!Y[selY])selY=ys[ys.length-1];
+ $('#ys').innerHTML=ys.slice().reverse().map(y=>`<button type="button" data-y="${y}" aria-pressed="${y===selY}">${y}</button>`).join('');
+ const o=Y[selY],pr=Y[selY-1];
+ $('#yt').textContent='Jahresübersicht '+selY;
+ const kp=[...S_SER().map(s=>[...s,'kWh',0]),...W_SER.map(([k,n,c])=>[k,'Wasser '+n,c,'m³',1])];
+ $('#kp').innerHTML=kp.map(([k,n,c,u,d])=>{const v=val(o,k);const p=val(pr,k);
+  const ch=ok(v)&&ok(p)&&p&&pr.n===12&&o.n===12?(v-p)/p*100:null;
+  return `<div class="kpi" style="--c:var(${c})"><h3>${k[0]==='s'?'Strom ':''}${n}</h3><div class="big num">${esc(nf(v,d))} <small>${u}</small></div>
+  <div class="kv num">Ø ${esc(nf(ok(v)?v/o.n:null,d+1))} ${u}/Monat${ok(ch)?` · <span class="${ch>0?'up':'dn'}">${ch>0?'+':''}${esc(nf(ch))} %</span> zum Vorjahr`:''}</div></div>`}).join('');
+ $('#lgs').innerHTML=$('#lgs2').innerHTML=lg(S_SER());$('#lgw').innerHTML=$('#lgw2').innerHTML=lg(W_SER);
+ cols(Y,selY,S_SER(),'#cs','#mxs',0);cols(Y,selY,W_SER,'#cw','#mxw',2);
+ rows(Y,S_SER(),'#rs',0);rows(Y,W_SER,'#rw',1);
+ $('#yh').textContent=o.n<12?`${selY} enthält bisher ${o.n} von 12 Monaten – der Monat endet jeweils mit der nächsten Ablesung.`:'';
+}
+
+/* ---- Routing & Daten ---- */
+function route(){let v=['erfassen','verlauf','jahre','benutzer'].includes(location.hash.slice(1))?location.hash.slice(1):'erfassen';
+ if(v==='benutzer'&&!admin)v='erfassen';
+ for(const s of document.querySelectorAll('section[data-v]'))s.classList.toggle('on',s.dataset.v===v);
+ for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)}
+addEventListener('hashchange',route);route();
+function renderAll(){renderTable();renderYears();preview()}
+fill(null);renderAll();
+
+/* ---- Rechte ---- */
+const PRE={og:['s_og','w_kalt','w_warm','w_wm'],eg:['s_eg'],allg:['s_allg','w_allg'],all:ALL,none:[]};
+function applyPerms(){
+ admin=!!(profile&&profile.approved&&profile.is_admin);
+ const mine=myFields();
+ for(const f of F){const on=!permsReady||mine.includes(f.k);
+  $('#i_'+f.k).closest('.f').classList.toggle('lock',!on);
+  for(const id of ['#i_','#xa_','#xn_'])$(id+f.k).readOnly=!on;}
+ const pm=$('#perm');
+ if(!permsReady){pm.hidden=false;pm.textContent='Rechte werden geladen …'}
+ else if(admin)pm.hidden=true;
+ else if(!mine.length){pm.hidden=false;pm.textContent='Du kannst die Werte ansehen, aber nichts eintragen. Für Eintragsrechte wende dich an den Admin.'}
+ else{pm.hidden=false;pm.textContent='Du darfst eintragen: '+mine.map(lab).join(', ')+'.'}
+ $('#sv').hidden=permsReady&&!mine.length;$('#cl').hidden=permsReady&&!mine.length;
+ $('#dl').hidden=!editing||!admin;
+ $('#nusr').hidden=!admin;
+ $('#remc').hidden=permsReady&&!mine.length;
+ $('#rmail').checked=!!(profile&&profile.remind);
+ route();renderMe();renderBanner();preview();
+}
+function renderMe(){
+ const el=$('#me');if(!profile){el.textContent='';return}
+ const mine=myFields();
+ const role=admin?'Admin':mine.length?'Eintragen':'Nur ansehen';
+ el.innerHTML=`<span>${esc(profile.label||profile.email||'')}</span><span class="role">${role}</span><button type="button" id="lo">Abmelden</button>`;
+}
+$('#me').addEventListener('click',async e=>{if(e.target.id==='lo'){await sb.auth.signOut();location.hash=''}});
+
+/* ---- Erinnerung im Programm ---- */
+function target(){const t=new Date(),tm=new Date(t.getFullYear(),t.getMonth(),t.getDate()+1);
+ if(tm.getMonth()!==t.getMonth())return iso(new Date(t.getFullYear(),t.getMonth()+1,1));
+ if(t.getDate()<=10)return iso(new Date(t.getFullYear(),t.getMonth(),1));return null}
+function renderBanner(){
+ const b=$('#rem');const mine=myFields();const T=target();
+ if(!permsReady||!loaded||!mine.length||!T){b.hidden=true;return}
+ const r=R.find(x=>x.date===T);const miss=mine.filter(k=>!r||!ok(r[k]));
+ if(!miss.length){b.hidden=true;return}
+ const [y,m]=T.split('-').map(Number);const mon=MON[(m+10)%12]+' '+(m===1?y-1:y);
+ b.hidden=false;
+ b.innerHTML=`<span>Monatsende ${esc(mon)}: Bitte noch eintragen – <b>${esc(miss.map(lab).join(', '))}</b> (Ablesung vom ${esc(de(T))}).</span><button class="btn" type="button" id="remgo">Jetzt eintragen</button>`;
+ $('#remgo').onclick=()=>{const ex=R.find(x=>x.date===T);fill(ex||null);if(!ex)$('#dt').value=T;preview();$('#i_'+miss[0]).focus()};
+}
+
+/* ---- E-Mail-Erinnerung an/aus ---- */
+$('#rmail').addEventListener('change',async e=>{
+ const v=e.target.checked;$('#rmm').textContent='Speichere …';
+ const{error}=await sb.from('profiles').update({remind:v}).eq('id',uid);
+ if(error){e.target.checked=!v;$('#rmm').textContent='Speichern fehlgeschlagen.'}
+ else{profile={...profile,remind:v};$('#rmm').textContent=v?'Du bekommst am Monatsende eine E-Mail.':'Keine E-Mail-Erinnerung.'}
+});
+
+/* ---- Kalender-Erinnerung (.ics) ---- */
+$('#ics').addEventListener('click',()=>{
+ const mine=myFields();
+ const last=$('#rwhen').value==='last';const t=new Date();
+ let d=last?new Date(t.getFullYear(),t.getMonth()+1,0,20):new Date(t.getFullYear(),t.getMonth()+1,1,9);
+ if(last&&d<t)d=new Date(t.getFullYear(),t.getMonth()+2,0,20);
+ const p=n=>String(n).padStart(2,'0');
+ const fmt=x=>`${x.getFullYear()}${p(x.getMonth()+1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`;
+ const n=new Date();const st=`${n.getUTCFullYear()}${p(n.getUTCMonth()+1)}${p(n.getUTCDate())}T${p(n.getUTCHours())}${p(n.getUTCMinutes())}00Z`;
+ const ic=s=>s.replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+ const url=location.href.split('#')[0];
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Zaehlerstaende Holthausen//DE','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+  'UID:zaehlerstaende-'+Math.random().toString(36).slice(2)+'@holthausen','DTSTAMP:'+st,'DTSTART:'+fmt(d),'DURATION:PT15M',
+  'RRULE:FREQ=MONTHLY;BYMONTHDAY='+(last?'-1':'1'),'SUMMARY:'+ic('Zählerstände ablesen und eintragen'),
+  'DESCRIPTION:'+ic('Bitte ablesen und in der App eintragen: '+mine.map(lab).join(', ')+'\n'+url),'URL:'+url,
+  'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+ic('Zählerstände eintragen'),'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));
+ a.download='Zaehlerstaende-Erinnerung.ics';document.body.appendChild(a);a.click();a.remove();
+ $('#icsm').textContent='Datei heruntergeladen – öffnen und „Zum Kalender hinzufügen“ wählen.';
+});
+
+/* ---- Benutzerverwaltung ---- */
+const dirty=new Set();
+async function loadUsers(){
+ if(!admin)return;
+ const{data,error}=await sb.from('profiles').select('*').order('created_at');
+ if(!error){users=data||[];renderUsers()}
+}
+function renderUsers(){
+ const box=$('#ul');
+ if(box.contains(document.activeElement)||dirty.size)return;
+ const list=users.filter(u=>u.id!==uid).sort((a,b)=>(a.approved-b.approved)||String(a.email).localeCompare(String(b.email)));
+ if(!list.length){box.innerHTML='<div class="card info">Noch niemand außer dir. Schick den Link zur App weiter – wer sich anmeldet, erscheint hier.</div>';return}
+ box.innerHTML=list.map(u=>{const fs=Array.isArray(u.fields)?u.fields:[];
+  const st=!u.approved?'wartet auf Freischaltung':u.is_admin?'Admin':fs.length?'Darf eintragen: '+fs.map(lab).join(', '):'Nur ansehen';
+  const sub=[u.email&&u.label?u.email:'',u.last_seen?'zuletzt da '+de(u.last_seen):'',u.approved&&u.remind?'E-Mail-Erinnerung an':''].filter(Boolean).join(' · ');
+  return `<div class="card u" data-u="${esc(u.id)}"${!u.approved?' style="border:2px solid var(--volt)"':''}>
+  <div class="uh"><div style="flex:1 1 200px"><b>${esc(u.label||u.email||'Unbekannt')}</b><div class="mut">${esc(sub)}</div></div>
+   <input data-lab placeholder="Bezeichnung, z. B. Wohnung OG" value="${esc(u.label||'')}" aria-label="Bezeichnung"></div>
+  <div class="pre">Schnellwahl: <button type="button" data-p="og">Zähler OG</button><button type="button" data-p="eg">Zähler EG</button><button type="button" data-p="allg">Allgemein</button><button type="button" data-p="all">Alle</button><button type="button" data-p="none">Nur ansehen</button></div>
+  <div class="fl">${F.map(f=>`<label class="${f.g}"><input type="checkbox" value="${f.k}"${fs.includes(f.k)?' checked':''}>${esc(lab(f.k))}</label>`).join('')}</div>
+  <label class="tog" style="margin:0;font-size:14px"><input type="checkbox" data-adm${u.is_admin?' checked':''}> Ist Admin (darf alles, auch Benutzer verwalten)</label>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn" type="button" data-save>${u.approved?'Speichern':'Freischalten'}</button>${u.approved?'<button class="btn del" type="button" data-rm>Zugang entziehen</button>':''}<span class="um">${esc(st)}</span></div></div>`}).join('');
+}
+$('#ul').addEventListener('input',e=>{const c=e.target.closest('[data-u]');if(c)dirty.add(c.dataset.u)});
+$('#ul').addEventListener('click',async e=>{
+ const c=e.target.closest('[data-u]');if(!c)return;const id=c.dataset.u,msg=c.querySelector('.um');
+ const pr=e.target.dataset.p;
+ if(pr){for(const x of c.querySelectorAll('.fl input'))x.checked=PRE[pr].includes(x.value);dirty.add(id);return}
+ let patch=null;
+ if(e.target.hasAttribute('data-save'))patch={approved:true,fields:[...c.querySelectorAll('.fl input:checked')].map(x=>x.value),is_admin:c.querySelector('[data-adm]').checked,label:c.querySelector('[data-lab]').value.trim().slice(0,60)};
+ if(e.target.hasAttribute('data-rm')){
+  if(e.target.dataset.c!=='1'){e.target.dataset.c='1';e.target.textContent='Wirklich entziehen?';return}
+  patch={approved:false,fields:[],is_admin:false};
+ }
+ if(!patch)return;
+ e.target.disabled=true;msg.textContent='Speichere …';
+ const{error}=await sb.from('profiles').update(patch).eq('id',id);
+ e.target.disabled=false;
+ if(error){msg.textContent='Fehlgeschlagen: '+error.message;return}
+ dirty.delete(id);if(document.activeElement)document.activeElement.blur();await loadUsers();
+});
+$('#ul').addEventListener('focusout',()=>setTimeout(()=>{if(!$('#ul').contains(document.activeElement))renderUsers()},0));
+
+/* ---- Daten laden ---- */
+async function loadReadings(){
+ const{data,error}=await sb.from('readings').select('*').order('date');
+ if(error){$('#st').textContent='Daten konnten nicht geladen werden: '+error.message;return}
+ R=(data||[]).map(r=>{const o={};for(const[k,v]of Object.entries(r))if(v!==null)o[k]=F.some(f=>f.k===k)?Number(v):v;return o});
+ loaded=true;
+ const l=R[R.length-1];
+ $('#st').textContent=R.length?`${R.length} Ablesungen · zuletzt am ${de(l.date)}`:'Noch keine Ablesungen gespeichert.';
+ if(!editing&&!F.some(f=>$('#i_'+f.k).value.trim())&&!$('#frm').contains(document.activeElement))$('#dt').value=defDate();
+ renderAll();renderBanner();
+}
+async function loadProfile(){
+ for(let i=0;i<3;i++){
+  const{data}=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();
+  if(data){profile=data;return}
+  await new Promise(r=>setTimeout(r,1000));
+ }
+ profile=null;
+}
+
+/* ---- Anmeldung ---- */
+let chan=null,started;
+function gate(t,p,{form=false,code=false,out=false}={}){
+ document.body.classList.add('out');
+ $('#gt').textContent=t;$('#gp').textContent=p;
+ $('#lf').hidden=!form;$('#cf').hidden=!code;$('#go').hidden=!out;
+}
+$('#lf').addEventListener('submit',async e=>{
+ e.preventDefault();const em=$('#lm').value.trim();if(!em)return;
+ $('#lb').disabled=true;$('#gm').textContent='Sende …';
+ const{error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.href.split('#')[0]}});
+ $('#lb').disabled=false;
+ if(error){$('#gm').textContent='Fehler: '+error.message;return}
+ $('#gm').textContent='Mail ist unterwegs. Klick auf den Link in der Mail – oder gib den Code aus der Mail hier ein.';
+ $('#cf').hidden=false;$('#lc').focus();
+});
+$('#cf').addEventListener('submit',async e=>{
+ e.preventDefault();const token=$('#lc').value.trim();if(!token)return;
+ const{error}=await sb.auth.verifyOtp({email:$('#lm').value.trim(),token,type:'email'});
+ if(error)$('#gm').textContent='Code ungültig oder abgelaufen.';
+});
+$('#go').addEventListener('click',()=>sb.auth.signOut());
+
+async function start(s){
+ const id=s&&s.user&&s.user.id||null;
+ if(id===started)return;started=id;
+ session=s;uid=id;profile=null;permsReady=false;loaded=false;R=[];users=[];
+ if(chan){sb.removeChannel(chan);chan=null}
+ if(!uid){gate('Anmelden','Melde dich mit deiner E-Mail-Adresse an. Du bekommst einen Anmelde-Link per Mail – ein Passwort brauchst du nicht.',{form:true});return}
+ gate('Einen Moment …','Anmeldung wird geprüft.');
+ await loadProfile();
+ if(!profile){gate('Kein Zugang','Für dieses Konto gibt es kein Profil. Bitte den Admin fragen.',{out:true});return}
+ if(!profile.approved){gate('Wartet auf Freischaltung',`Du bist als ${profile.email||'Benutzer'} angemeldet. Der Admin muss deinen Zugang noch freischalten – danach diese Seite neu laden.`,{out:true});
+  watch();return}
+ document.body.classList.remove('out');
+ const today=iso(new Date());
+ if(profile.last_seen!==today){sb.from('profiles').update({last_seen:today}).eq('id',uid).then(()=>{})}
+ permsReady=true;applyPerms();
+ await loadReadings();
+ await loadUsers();
+ watch();
+}
+let rt=null;
+function watch(){
+ if(chan)return;
+ chan=sb.channel('zaehler')
+  .on('postgres_changes',{event:'*',schema:'public',table:'readings'},()=>{clearTimeout(rt);rt=setTimeout(()=>{if(profile&&profile.approved)loadReadings()},400)})
+  .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},async p=>{
+    const row=p.new&&p.new.id?p.new:p.old;
+    if(row&&row.id===uid){const was=profile&&profile.approved;await loadProfile();
+     if(!profile||profile.approved!==was){started=undefined;start(session);return}applyPerms()}
+    if(admin)loadUsers();
+  }).subscribe();
+}
+
+/* ---- Start ---- */
+if(!window.supabase||SUPABASE_URL.includes('DEIN-PROJEKT')){
+ gate('App noch nicht eingerichtet',!window.supabase?'Die Supabase-Bibliothek konnte nicht geladen werden. Internetverbindung prüfen.':'Oben im Programmcode SUPABASE_URL und SUPABASE_KEY eintragen (siehe Anleitung, Schritt 3).');
+}else{
+ sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);db=sb;
+ applyPerms();
+ sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>start(s),0)});
+}
+}
+</script>
+</body>
+</html>
