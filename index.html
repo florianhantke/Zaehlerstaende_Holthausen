@@ -2,7 +2,15 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#13212b">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zählerstände">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Zählerstände Holthausen</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="Web-App zum Erfassen der monatlichen Strom- und Wasserzählerstände eines Zweifamilienhauses. Man trägt Stände für Allgemein, EG und OG ein; die App berechnet den Verbrauch je Wohnung, zeigt Verlauf, Monats- und Jahresübersichten als Balken. Ähnlich einem Haushaltsbuch oder Zählerstand-Tracker.">
@@ -29,6 +37,8 @@ button{cursor:pointer}
 
 <style>
 header{background:var(--card);border-bottom:1px solid var(--line)}
+header{padding-top:env(safe-area-inset-top)}
+header .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;padding-top:22px}
 header h1{font-size:clamp(28px,5vw,44px);font-weight:800}
 #st{font-size:14px;color:var(--mut);margin:4px 0 0}
@@ -58,7 +68,7 @@ body:not(.out) #gate{display:none}
 </div></header>
 
 <style>
-main{padding:24px 0 48px}
+main{padding:24px 0 calc(48px + env(safe-area-inset-bottom))}
 section[data-v]{display:none}
 section[data-v].on{display:block}
 .grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
@@ -769,6 +779,8 @@ if(!window.supabase||SUPABASE_URL.includes('DEIN-PROJEKT')){
  applyPerms();
  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='PASSWORD_RECOVERY'){recovery=true;setTimeout(showRecovery,0);return}setTimeout(()=>start(s),0)});
 }
+/* ---- Installierbare App ---- */
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
