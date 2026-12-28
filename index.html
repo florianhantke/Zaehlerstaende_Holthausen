@@ -355,6 +355,7 @@ function periods(rs){
  return P;
 }
 const K=['s_allg','s_eg','s_og','w_allg','w_og','w_eg'];
+const WD={w_allg:4,w_eg:4,w_og:3};const dec=(k,d)=>WD[k]??d;
 function byYear(P){
  const Y={};
  for(const p of P){const y=+p.start.slice(0,4),m=+p.start.slice(5,7)-1;
@@ -401,9 +402,9 @@ function preview(){
  $('#rsub').textContent=pd?`${de(pd)} bis ${de(r.date)}`:'Noch keine frühere Ablesung';
  $('#pegs').innerHTML=`${esc(nf(p.s_eg))} <small>kWh</small>`;
  $('#pogs').innerHTML=`${esc(nf(p.s_og))} <small>kWh</small>`;
- $('#pegw').innerHTML=`Wasser <b>${esc(nf(p.w_eg,2))}</b> m³`;
- $('#pogw').innerHTML=`Wasser <b>${esc(nf(p.w_og,2))}</b> m³`;
- $('#pal').innerHTML=`Allgemein: Strom <b>${esc(nf(p.s_allg))}</b> kWh · Wasser gesamt <b>${esc(nf(p.w_allg,2))}</b> m³`;
+ $('#pegw').innerHTML=`Wasser <b>${esc(nf(p.w_eg,4))}</b> m³`;
+ $('#pogw').innerHTML=`Wasser <b>${esc(nf(p.w_og,3))}</b> m³`;
+ $('#pal').innerHTML=`Allgemein: Strom <b>${esc(nf(p.s_allg))}</b> kWh · Wasser gesamt <b>${esc(nf(p.w_allg,4))}</b> m³`;
  const ex=!editing&&R.some(x=>x.date===r.date);
  $('#msg').textContent=ex?'Für dieses Datum gibt es schon Werte – Speichern überschreibt sie.':'';
 }
@@ -477,7 +478,7 @@ function renderTable(){
   $('#tbl').innerHTML=`<table><thead><tr class="grp"><th></th><th colspan="3">Strom kWh</th><th colspan="3">Wasser m³</th></tr>
   <tr><th>Monat</th><th>Allgemein</th><th>EG</th><th>OG</th><th>Gesamt</th><th>EG</th><th>OG</th></tr></thead><tbody>${
   P.map(p=>{const y=p.start.slice(0,4),m=+p.start.slice(5,7)-1;const odd=p.start.slice(8)!=='01'||p.end.slice(8)!=='01';
-   return `<tr><td>${MON[m]} ${y}${p.wx?' <span title="Zählerwechsel" style="color:var(--water)">⇄</span>':''}${odd?`<br><span style="font-size:12px;color:var(--mut)">${esc(de(p.start))}–${esc(de(p.end))}</span>`:''}</td>${cell(p.s_allg)}${cell(p.s_eg)}${cell(p.s_og)}${cell(p.w_allg,2)}${cell(p.w_eg,2)}${cell(p.w_og,2)}</tr>`}).join('')}</tbody></table>`;
+   return `<tr><td>${MON[m]} ${y}${p.wx?' <span title="Zählerwechsel" style="color:var(--water)">⇄</span>':''}${odd?`<br><span style="font-size:12px;color:var(--mut)">${esc(de(p.start))}–${esc(de(p.end))}</span>`:''}</td>${cell(p.s_allg)}${cell(p.s_eg)}${cell(p.s_og)}${cell(p.w_allg,4)}${cell(p.w_eg,4)}${cell(p.w_og,3)}</tr>`}).join('')}</tbody></table>`;
  }
 }
 $('#tbl').addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.e;if(!d)return;
@@ -546,12 +547,12 @@ const val=(o,k)=>{if(!o)return null;if(half&&(k==='s_eg'||k==='s_og')){const a=o
 const lg=s=>s.map(([,n,c])=>`<span><i class="dot" style="background:var(${c})"></i>${n}</span>`).join('');
 function cols(Y,y,ser,el,mx,d){
  const ms=Y[y].m;let max=0;for(const m of ms)for(const[k]of ser){const v=val(m,k);if(ok(v)&&v>max)max=v}
- $(el).innerHTML=ms.map((m,i)=>`<div class="col" title="${MON[i]}: ${ser.map(([k,n])=>n+' '+nf(val(m,k),d)).join(', ')}">${ser.map(([k,,c])=>{const v=val(m,k);return `<i style="--c:var(${c});height:${ok(v)&&max?Math.max(0,v/max*100):0}%"></i>`}).join('')}</div>`).join('');
+ $(el).innerHTML=ms.map((m,i)=>`<div class="col" title="${MON[i]}: ${ser.map(([k,n])=>n+' '+nf(val(m,k),dec(k,d))).join(', ')}">${ser.map(([k,,c])=>{const v=val(m,k);return `<i style="--c:var(${c});height:${ok(v)&&max?Math.max(0,v/max*100):0}%"></i>`}).join('')}</div>`).join('');
  $(mx).innerHTML=MON.map(m=>`<span>${m}</span>`).join('');
 }
 function rows(Y,ser,el,d){
  const ys=Object.keys(Y).sort();let max=0;for(const y of ys)for(const[k]of ser){const v=val(Y[y],k);if(ok(v)&&v>max)max=v}
- $(el).innerHTML=ys.map(y=>`<div class="row"><b>${y}</b><div class="bb">${ser.map(([k,,c])=>{const v=val(Y[y],k);return `<div style="--c:var(${c});width:${ok(v)&&max?Math.max(0,v/max*78):0}%"><em>${esc(nf(v,d))}</em></div>`}).join('')}</div></div>`).join('');
+ $(el).innerHTML=ys.map(y=>`<div class="row"><b>${y}</b><div class="bb">${ser.map(([k,,c])=>{const v=val(Y[y],k);return `<div style="--c:var(${c});width:${ok(v)&&max?Math.max(0,v/max*78):0}%"><em>${esc(nf(v,dec(k,d)))}</em></div>`}).join('')}</div></div>`).join('');
 }
 function renderYears(){
  const Y=byYear(periods(R)),ys=Object.keys(Y).map(Number).sort((a,b)=>a-b);
@@ -560,11 +561,11 @@ function renderYears(){
  $('#ys').innerHTML=ys.slice().reverse().map(y=>`<button type="button" data-y="${y}" aria-pressed="${y===selY}">${y}</button>`).join('');
  const o=Y[selY],pr=Y[selY-1];
  $('#yt').textContent='Jahresübersicht '+selY;
- const kp=[...S_SER().map(s=>[...s,'kWh',0]),...W_SER.map(([k,n,c])=>[k,'Wasser '+n,c,'m³',1])];
+ const kp=[...S_SER().map(s=>[...s,'kWh',0]),...W_SER.map(([k,n,c])=>[k,'Wasser '+n,c,'m³',dec(k,3)])];
  $('#kp').innerHTML=kp.map(([k,n,c,u,d])=>{const v=val(o,k);const p=val(pr,k);
   const ch=ok(v)&&ok(p)&&p&&pr.n===12&&o.n===12?(v-p)/p*100:null;
   return `<div class="kpi" style="--c:var(${c})"><h3>${k[0]==='s'?'Strom ':''}${n}</h3><div class="big num">${esc(nf(v,d))} <small>${u}</small></div>
-  <div class="kv num">Ø ${esc(nf(ok(v)?v/o.n:null,d+1))} ${u}/Monat${ok(ch)?` · <span class="${ch>0?'up':'dn'}">${ch>0?'+':''}${esc(nf(ch))} %</span> zum Vorjahr`:''}</div></div>`}).join('');
+  <div class="kv num">Ø ${esc(nf(ok(v)?v/o.n:null,u==='m³'?d:d+1))} ${u}/Monat${ok(ch)?` · <span class="${ch>0?'up':'dn'}">${ch>0?'+':''}${esc(nf(ch))} %</span> zum Vorjahr`:''}</div></div>`}).join('');
  $('#lgs').innerHTML=$('#lgs2').innerHTML=lg(S_SER());$('#lgw').innerHTML=$('#lgw2').innerHTML=lg(W_SER);
  cols(Y,selY,S_SER(),'#cs','#mxs',0);cols(Y,selY,W_SER,'#cw','#mxw',2);
  rows(Y,S_SER(),'#rs',0);rows(Y,W_SER,'#rw',1);
