@@ -216,13 +216,18 @@ td.w{font-size:12px;color:var(--water);font-weight:700}
 .ed{border:0;background:none;color:var(--water);font-weight:700;padding:6px 8px;min-height:36px}
 .tw{max-height:70vh;overflow:auto}
 .hint{color:var(--mut);font-size:14px;margin:10px 0 0}
+.exp{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto;font-size:14px;color:var(--mut)}
+.exp .btn{padding:8px 16px;min-height:44px}
+#xm{display:block;font-size:14px;color:var(--mut);margin:0 0 10px;min-height:20px}
 </style>
 <section data-v="verlauf">
  <div class="bar2"><h2>Verlauf</h2>
+  <div class="exp"><span>Export:</span><button type="button" class="btn sec" id="xcsv">CSV</button><button type="button" class="btn sec" id="xxls">Excel</button></div>
   <div class="seg" id="tmode"><button type="button" data-m="v" aria-pressed="true">Verbrauch je Monat</button><button type="button" data-m="s" aria-pressed="false">Zählerstände</button></div>
  </div>
+ <span id="xm" aria-live="polite"></span>
  <div class="card"><div class="tw scroll" id="tbl"></div></div>
- <p class="hint">Monat = Zeitraum ab der Ablesung bis zur nächsten. Rot markierte Werte sind negativ und deuten auf einen Tippfehler oder einen nicht eingetragenen Zählerwechsel hin. „⇄“ = Zählerwechsel bei dieser Ablesung.</p>
+ <p class="hint">Monat = Zeitraum ab der Ablesung bis zur nächsten. CSV enthält die gerade angezeigte Tabelle (Semikolon-getrennt, öffnet sich direkt in Excel); die Excel-Datei enthält Verbrauch je Monat, Jahressummen und alle Zählerstände. Rot markierte Werte sind negativ und deuten auf einen Tippfehler oder einen nicht eingetragenen Zählerwechsel hin. „⇄“ = Zählerwechsel bei dieser Ablesung.</p>
 </section>
 
 <style>
@@ -477,6 +482,57 @@ function renderTable(){
 }
 $('#tbl').addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.e;if(!d)return;
  const r=R.find(x=>x.date===d);if(r){fill(r);location.hash='erfassen';window.scrollTo(0,0)}});
+
+/* ---- Export (CSV / Excel) ---- */
+const XH=['Datum','Strom Allgemein (kWh)','Strom EG (kWh)','Strom OG (kWh)','Wasser Hauptzähler (m³)','Kaltwasser OG (m³)','Warmwasser OG (m³)','Waschmaschine OG (m³)','Zählerwechsel','Notiz'];
+const VH=['Monat','Von','Bis','Strom Allgemein (kWh)','Strom EG (kWh)','Strom OG (kWh)','Wasser gesamt (m³)','Wasser EG (m³)','Wasser OG (m³)'];
+const YH=['Jahr','Monate','Strom Allgemein (kWh)','Strom EG (kWh)','Strom OG (kWh)','Wasser gesamt (m³)','Wasser EG (m³)','Wasser OG (m³)'];
+const MONL=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const rnd=(v,d)=>ok(v)?Math.round(v*10**d)/10**d:null;
+const dt=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+function wxText(r){return r.wechsel?Object.entries(r.wechsel).map(([k,w])=>`${lab(k)}: alt ${nf(w.alt,3)} / neu ${nf(w.neu||0,3)}`).join('; '):''}
+function tStaende(asDate){return R.map(r=>[asDate?dt(r.date):de(r.date),...F.map(f=>ok(r[f.k])?r[f.k]:null),wxText(r),r.note||''])}
+function tVerbrauch(asDate){return periods(R).map(p=>[MONL[+p.start.slice(5,7)-1]+' '+p.start.slice(0,4),asDate?dt(p.start):de(p.start),asDate?dt(p.end):de(p.end),rnd(p.s_allg,1),rnd(p.s_eg,1),rnd(p.s_og,1),rnd(p.w_allg,4),rnd(p.w_eg,4),rnd(p.w_og,4)])}
+function tJahre(){const Y=byYear(periods(R));return Object.keys(Y).sort().map(y=>{const o=Y[y];return[+y,o.n,rnd(o.s_allg,1),rnd(o.s_eg,1),rnd(o.s_og,1),rnd(o.w_allg,4),rnd(o.w_eg,4),rnd(o.w_og,4)]})}
+const stamp=()=>iso(new Date());
+function toCSV(head,rows){
+ const c=v=>{if(v==null)return'';if(typeof v==='number')return String(v).replace('.',',');const s=String(v);return/[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ return '\ufeff'+[head,...rows].map(r=>r.map(c).join(';')).join('\r\n')+'\r\n';
+}
+let XL=null;
+function loadXLSX(){return XL||(XL=new Promise((res,rej)=>{if(window.XLSX)return res(window.XLSX);const s=document.createElement('script');
+ s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>{XL=null;rej(new Error('Excel-Baustein konnte nicht geladen werden'))};document.head.appendChild(s)}))}
+function sheet(X,head,rows,fmts,widths){
+ const ws=X.utils.aoa_to_sheet([head,...rows],{cellDates:true});
+ const rg=X.utils.decode_range(ws['!ref']);
+ for(let r=1;r<=rg.e.r;r++)for(let c=0;c<=rg.e.c;c++){const cell=ws[X.utils.encode_cell({r,c})];if(cell&&fmts[c])cell.z=fmts[c]}
+ ws['!cols']=widths.map(w=>({wch:w}));ws['!freeze']={xSplit:0,ySplit:1};ws['!autofilter']={ref:ws['!ref']};
+ return ws;
+}
+async function exportXLSX(){
+ const X=await loadXLSX();const wb=X.utils.book_new();
+ const D='dd.mm.yyyy',k1='#,##0.0',k4='#,##0.0000',k3='#,##0.000';
+ X.utils.book_append_sheet(wb,sheet(X,VH,tVerbrauch(true),[null,D,D,k1,k1,k1,k4,k4,k4],[16,12,12,20,16,16,18,16,16]),'Verbrauch je Monat');
+ X.utils.book_append_sheet(wb,sheet(X,YH,tJahre(),[null,'0',k1,k1,k1,k4,k4,k4],[8,9,20,16,16,18,16,16]),'Jahressummen');
+ X.utils.book_append_sheet(wb,sheet(X,XH,tStaende(true),[D,k1,k1,k1,k4,k3,k3,k3,null,null],[12,20,16,16,22,18,18,22,40,30]),'Zählerstände');
+ return X.write(wb,{bookType:'xlsx',type:'array',cellDates:true});
+}
+$('#xcsv').addEventListener('click',async()=>{
+ const m=$('#xm');if(!R.length){m.textContent='Noch keine Daten.';return}
+ const s=tmode==='s';const csv=s?toCSV(XH,tStaende(false)):toCSV(VH,tVerbrauch(false));
+ m.textContent=await saveFile(`Zaehlerstaende-${s?'Staende':'Verbrauch'}-${stamp()}.csv`,csv,'text/csv;charset=utf-8');
+});
+$('#xxls').addEventListener('click',async()=>{
+ const m=$('#xm');if(!R.length){m.textContent='Noch keine Daten.';return}
+ m.textContent='Erstelle Excel-Datei …';
+ try{const buf=await exportXLSX();m.textContent=await saveFile(`Zaehlerstaende-${stamp()}.xlsx`,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'')}
+ catch(e){m.textContent='Excel-Export fehlgeschlagen: '+(e&&e.message||'')}
+});
+async function saveFile(name,data,mime){
+ const b=data instanceof Blob?data:new Blob([data],{type:mime});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000);return'Heruntergeladen: '+name;
+}
 
 /* ---- Jahre ---- */
 let selY=null,half=false;
