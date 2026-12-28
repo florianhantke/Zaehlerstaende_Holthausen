@@ -293,6 +293,16 @@ td.w{font-size:12px;color:var(--water);font-weight:700}
 #sr img{width:24px;height:24px;border-radius:50%}
 .info{padding:16px 20px;font-size:15px;line-height:1.6}
 .info ol{margin:6px 0 0;padding-left:20px}
+.inv{padding:16px 20px;display:grid;gap:8px;margin-top:14px}
+.inv h3{font-size:18px}
+.inv label{font-weight:600;font-size:14px}
+textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit;font-size:16px;width:100%;resize:vertical;color:inherit}
+.share{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.btn.sh{display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--ink);border:1px solid var(--line);text-decoration:none;font-weight:700;padding:10px 16px;min-height:44px}
+.btn.sh svg{width:20px;height:20px;flex:none}
+.btn.sh.wa{background:#25d366;border-color:#25d366;color:#0b2e17}
+.btn.sh:hover{border-color:var(--ink)}
+#invm{font-size:14px;color:var(--mut);min-height:20px}
 </style>
 <section data-v="benutzer">
  <div class="bar2"><h2>Benutzer &amp; Rechte</h2></div>
@@ -303,6 +313,20 @@ td.w{font-size:12px;color:var(--water);font-weight:700}
    <li>Sie klickt auf <b>Registrieren</b>, legt sich mit E-Mail-Adresse und Passwort ein Konto an und erscheint dann hier als <b>„wartet auf Freischaltung“</b>.</li>
    <li>Felder auswählen, die sie eintragen darf (oder keine = nur ansehen), und <b>Freischalten</b> drücken.</li>
   </ol>
+ </div>
+ <div class="card inv">
+  <h3>Link zur App verschicken</h3>
+  <label for="invt">Nachricht (kannst du anpassen)</label>
+  <textarea id="invt" rows="6"></textarea>
+  <div class="share">
+   <a id="s_wa" class="btn sh wa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>WhatsApp</a>
+   <a id="s_mail" class="btn sh"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>E-Mail</a>
+   <a id="s_sms" class="btn sh"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 4h16v12H8l-4 4z"/></svg>SMS</a>
+   <a id="s_tg" class="btn sh" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.5 3.5 2.8 10.7c-1.3.5-1.3 1.2-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.8-1.3-1.5zM8.9 13.4l9.3-5.9c.4-.3.8-.1.5.2l-7.7 7-.3 3.2z"/></svg>Telegram</a>
+   <button type="button" id="s_more" class="btn sh" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></svg>Weitere …</button>
+   <button type="button" id="s_copy" class="btn sh"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>Link kopieren</button>
+  </div>
+  <span id="invm" aria-live="polite"></span>
  </div>
  <div class="ul" id="ul" style="margin-top:14px"></div>
 </section>
@@ -696,6 +720,28 @@ $('#ul').addEventListener('click',async e=>{
  dirty.delete(id);if(document.activeElement)document.activeElement.blur();await loadUsers();
 });
 $('#ul').addEventListener('focusout',()=>setTimeout(()=>{if(!$('#ul').contains(document.activeElement))renderUsers()},0));
+
+/* ---- Einladung verschicken ---- */
+const APP_URL=location.origin+location.pathname;
+const INV_DEF=`Hallo! Hier ist die App für unsere Zählerstände:\n${APP_URL}\n\nBitte auf „Registrieren“ tippen und mit E-Mail-Adresse und Passwort ein Konto anlegen. Danach schalte ich dich frei. Tipp: Auf dem Handy kannst du die App über das Browser-Menü „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wie eine normale App speichern.`;
+let invTxt=INV_DEF;try{const t=localStorage.getItem('zs_inv');if(t&&t.includes(APP_URL))invTxt=t}catch(e){}
+$('#invt').value=invTxt;
+function invUpd(){
+ const t=$('#invt').value,e=encodeURIComponent,rest=t.replace(APP_URL,'').replace(/\n{3,}/g,'\n\n').trim();
+ $('#s_wa').href='https://wa.me/?text='+e(t);
+ $('#s_mail').href='mailto:?subject='+e('Einladung: Zählerstände Holthausen')+'&body='+e(t);
+ $('#s_sms').href='sms:?&body='+e(t);
+ $('#s_tg').href='https://t.me/share/url?url='+e(APP_URL)+'&text='+e(rest);
+ try{localStorage.setItem('zs_inv',t)}catch(x){}
+}
+$('#invt').addEventListener('input',invUpd);invUpd();
+if(navigator.share)$('#s_more').hidden=false;
+$('#s_more').addEventListener('click',async()=>{try{await navigator.share({title:'Zählerstände Holthausen',text:$('#invt').value})}catch(e){}});
+$('#s_copy').addEventListener('click',async()=>{
+ const m=$('#invm');
+ try{await navigator.clipboard.writeText(APP_URL);m.textContent='Link kopiert: '+APP_URL}
+ catch(e){const t=$('#invt');t.focus();t.select();try{document.execCommand('copy');m.textContent='Nachricht kopiert.'}catch(x){m.textContent='Kopieren nicht möglich – bitte den Text oben markieren und kopieren.'}}
+});
 
 /* ---- Daten laden ---- */
 async function loadReadings(){
